@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "tutur",
   "version": "1.0.0",
   "private": true,
@@ -65,7 +65,7 @@
     "pick-sticker": "node scripts/pick-sticker.mjs"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "@whiskeysockets/baileys": "^7.1.0",
     "adm-zip": "^0.6.1",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
