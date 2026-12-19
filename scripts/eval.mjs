@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Eval 20 pertanyaan: baseline (tanpa knowledge base) vs Tutur (grounded).
  * Jalankan: npm run eval  (butuh AI_API_KEY)
  */
@@ -97,7 +97,7 @@ async function mapLimit(items, limit, fn) {
 }
 
 await mapLimit(questions, 3, async (q) => {
-  const kb = searchKnowledge(rows, q.message, 3);
+  const kb = searchKnowledge(rows, q.message, 5);
   const [baselineSettled, groundedSettled] = await Promise.allSettled([
     runWithRetry(q, [], null),
     runWithRetry(q, kb, null),
@@ -193,4 +193,5 @@ console.log('Detail: docs/eval-results.md');
 
 db.close();
 fs.rmSync(dir, { recursive: true, force: true });
+
 

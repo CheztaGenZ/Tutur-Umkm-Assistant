@@ -46,7 +46,7 @@ assert.equal(seen.filter((m) => m.direction === 'in').length, 2);
 assert.equal(seen.filter((m) => m.direction === 'out').length, 1);
 
 // rate limit per IP
-for (let i = 0; i < 20; i++) {
+for (let i = 0; i < 100; i++) {
   await pg2.chat({ sessionId: 's3', ip: '2.2.2.2', personaJid, message: 'x' });
 }
 const blocked = await pg2.chat({ sessionId: 's3', ip: '2.2.2.2', personaJid, message: 'x' });

@@ -1,11 +1,11 @@
-/**
+﻿/**
  * Pipeline playground: memakai jalur AI + policy yang sama dengan WhatsApp,
  * tetapi masuk lewat HTTP, tanpa menulis ke messages/drafts.
  */
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import * as store from './db.js';
-import { decide as defaultDecide, dayStart, hourStart } from './policy.js';
+import { decide as defaultDecide, shouldAutoSend, dayStart, hourStart } from './policy.js';
 import { generateReply as defaultGenerateReply } from './ai/prompt.js';
 import { withAiConfig } from './ai/context.js';
 import { searchKnowledge } from './knowledge.js';
@@ -15,7 +15,7 @@ const MAX_SESSIONS = 300;
 const MAX_TURNS = 10;
 const MAX_MESSAGE_CHARS = 1000;
 const RATE_WINDOW_MS = 10 * 60 * 1000;
-const RATE_MAX = 20;
+const RATE_MAX = 100;
 
 const parseStyle = (value) => {
   if (!value) return null;
@@ -134,7 +134,7 @@ export function createPlayground({
 
     const started = now();
     try {
-      const knowledge = searchKnowledge(store.listKnowledge(db, { ownerId, activeOnly: true }), text, 3);
+      const knowledge = searchKnowledge(store.listKnowledge(db, { ownerId, activeOnly: true }), text, 5);
       const result = await withAiConfig(aiConfig, () => generateReply({
         meName,
         contactName: contact.alias || contact.name || 'Pelanggan',
@@ -143,7 +143,8 @@ export function createPlayground({
         examples: store.listExamples(db, personaJid, config.style.fewShotCount),
         messages: [...session.messages, { direction: 'in', body: text, ts: now() }],
         recentReplies: session.messages.filter((m) => m.direction === 'out').map((m) => m.body).slice(-8),
-        language: language || contact.language || 'auto',
+        language:
+          language && language !== 'auto' ? language : contact.language || 'auto',
         maxBubbles: contact.burst || 3,
         memory: contact.memory || null,
         knowledge,
@@ -153,10 +154,10 @@ export function createPlayground({
       const decision = decide({
         jid: personaJid,
         contact,
-        paused: store.kvGet(db, 'paused') === '1',
+        paused: store.kvGet(db, `paused:${ownerId}`) === '1',
         counts: {
-          day: store.countOutSince(db, dayStart(new Date(now()))),
-          hour: store.countOutSince(db, hourStart(new Date(now()))),
+          day: store.countOutSince(db, dayStart(new Date(now())), null, ownerId),
+          hour: store.countOutSince(db, hourStart(new Date(now())), null, ownerId),
           contactToday: 0,
           lastContactSentAt: 0,
         },
@@ -164,6 +165,13 @@ export function createPlayground({
         ownerReason: result.ownerReason,
         intent: result.intent,
       });
+      const autoOk = shouldAutoSend({
+        decision,
+        confidence: result.confidence,
+        needsOwner: result.needsOwner === true,
+        intent: result.intent,
+      });
+      const finalAction = decision.action === 'auto' && !autoOk ? 'draft' : decision.action;
 
       const latencyMs = Math.max(0, now() - started);
       const cited = new Set(result.knowledgeUsed || []);
@@ -177,7 +185,7 @@ export function createPlayground({
       store.recordPlaygroundEvent(db, {
         sessionHash: hash(session.id),
         intent: result.intent,
-        action: decision.action,
+        action: finalAction,
         needsOwner: result.needsOwner,
         latencyMs,
       });
@@ -204,7 +212,8 @@ export function createPlayground({
         order,
         paymentImage,
         trace: {
-          action: decision.action,
+          action: finalAction,
+          wouldAutoSend: autoOk,
           policyReason: decision.reason,
           confidence: result.confidence,
           intent: result.intent,
@@ -233,7 +242,7 @@ export function createPlayground({
         error: `AI gagal menjawab: ${err.message}`,
         trace: {
           action: 'error',
-          policyReason: 'Provider AI gagal — tidak ada pesan yang dikirim.',
+          policyReason: 'Provider AI gagal â€” tidak ada pesan yang dikirim.',
           confidence: 0,
           intent: 'error',
           needsOwner: false,
@@ -254,3 +263,4 @@ export function createPlayground({
 
   return { chat, reset, metrics, stats: () => ({ sessions: sessions.size }) };
 }
+

@@ -199,7 +199,7 @@ export function createServer({ db, wa, bus }) {
     const ip = String(req.ip || 'unknown');
     const now = Date.now();
     const hits = (publicHits.get(ip) || []).filter((t) => now - t < 60_000);
-    if (hits.length >= 30) {
+    if (hits.length >= 120) {
       return res.status(429).json({ error: 'Terlalu banyak permintaan. Coba lagi sebentar.' });
     }
     hits.push(now);
@@ -734,7 +734,11 @@ export function createServer({ db, wa, bus }) {
     const owner = ownerId(req);
     const client = waClient(req);
     const snapshot = client.snapshot();
-    if (!isLocalRequest(req)) {
+    // QR hanya untuk dashboard yang sah: akses lokal atau sesi login/admin.
+    // Reverse proxy membuat isLocalRequest selalu false, jadi login tidak
+    // boleh ikut kehilangan QR.
+    const trustedDashboard = isLocalRequest(req) || adminAllowed(req);
+    if (!trustedDashboard) {
       snapshot.qr = null;
       snapshot.me = null;
     }
@@ -746,7 +750,7 @@ export function createServer({ db, wa, bus }) {
       paused: store.kvGet(db, pausedKey(owner)) === '1',
       sentToday: store.countOutSince(db, day.getTime(), null, owner),
       aiReady: req.user ? Boolean(accountAi) : Boolean(config.ai.apiKey),
-      canWrite: isLocalRequest(req),
+      canWrite: isLocalRequest(req) || adminAllowed(req),
       config: {
         me: req.user?.name || config.me,
         model: accountAi?.model || config.ai.model,
@@ -992,7 +996,7 @@ export function createServer({ db, wa, bus }) {
     });
     res.write('retry: 3000\n\n');
 
-    const local = isLocalRequest(req);
+    const local = isLocalRequest(req) || adminAllowed(req);
     const myOwner = ownerId(req);
     onEvent = (event) => {
       if (req.user && event?.ownerId && event.ownerId !== myOwner) return;

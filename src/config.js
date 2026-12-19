@@ -82,7 +82,7 @@ export const config = {
     enabled: process.env.DEMO_MODE === '1',
     businessName: process.env.BUSINESS_NAME || 'Sari Kitchen',
     adminToken: process.env.ADMIN_TOKEN || '',
-    dailyLimit: Number(process.env.DEMO_DAILY_LIMIT || 200),
+    dailyLimit: Number(process.env.DEMO_DAILY_LIMIT || 1000),
   },
 
   auth: {

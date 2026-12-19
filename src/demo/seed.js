@@ -31,6 +31,20 @@ const KNOWLEDGE = [
     keywords: 'ayam, bakar, halal, harga, chicken, grilled, price',
   },
   {
+    id: 'menu-termahal',
+    category: 'menu',
+    title: 'Daftar harga menu',
+    body: 'Menu termahal Ayam bakar Rp45.000. Termurah Es kelapa muda Rp15.000. Nasi campur vegan Rp35.000. Sate lilit ayam Rp25.000.',
+    keywords: 'termahal, termurah, daftar harga, semua menu, price list, most expensive',
+  },
+  {
+    id: 'fasilitas',
+    category: 'lokasi',
+    title: 'Fasilitas',
+    body: 'Tidak ada kursi bayi. Tidak ada ruang privat. Parkir bus besar tidak tersedia.',
+    keywords: 'kursi bayi, baby chair, ruang privat, private room, parkir bus, fasilitas',
+  },
+  {
     id: 'menu-minuman',
     category: 'menu',
     title: 'Minuman',
@@ -178,6 +192,9 @@ export function seedDemo({ db, meName = 'Sari' } = {}) {
       qris_image_path: '/qris-demo.png',
     });
   }
+  db.prepare(
+    "UPDATE business_profiles SET qris_image_path = '/qris-demo.png' WHERE owner_id = 'demo' AND (qris_image_path IS NULL OR qris_image_path = '')",
+  ).run();
 
   let demoProducts = 0;
   if (!listProducts(db, 'demo').length) {

@@ -138,6 +138,25 @@ export function normalizeIntent(value) {
   return INTENTS.includes(raw) ? raw : 'obrolan';
 }
 
+function parseNumericClaims(text) {
+  const out = [];
+  const re = /(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)?/gi;
+  let match;
+  while ((match = re.exec(String(text || '')))) {
+    let raw = match[1];
+    if (/^\d{1,3}(?:\.\d{3})+$/.test(raw)) raw = raw.replace(/\./g, '');
+    else raw = raw.replace(',', '.');
+    const value = Number(raw);
+    if (!Number.isFinite(value)) continue;
+    const unit = String(match[2] || '').toLowerCase();
+    let multiplier = 1;
+    if (unit === 'juta' || unit === 'jt') multiplier = 1e6;
+    else if (unit === 'ribu' || unit === 'rb' || unit === 'k') multiplier = 1e3;
+    out.push({ value: Math.round(value * multiplier), hasUnit: Boolean(unit) });
+  }
+  return out;
+}
+
 function normalizeSources(value) {
   if (!Array.isArray(value)) return [];
   const list = value
@@ -584,18 +603,18 @@ export async function generateReply({
   }
   const validSources = normalizeSources(out.used_sources).filter((id) => knowledgeIds.has(id));
 
-  // Angka dalam balasan harus muncul di sumber yang dikutip. Harga, jam,
-  // nomor rekening, dan jumlah tidak boleh datang dari luar data bisnis.
+  // Angka uang/jumlah dalam balasan harus sama dengan angka di sumber.
+  // Pencocokan substring sengaja dihindari supaya "350rb" tidak lolos
+  // hanya karena sumber memuat "35.000".
   if (businessMode && finalReply && validSources.length) {
     const sourceText = (knowledge || [])
       .filter((k) => validSources.includes(k.id))
       .map((k) => `${k.title || ''} ${k.body || ''} ${k.keywords || ''}`)
-      .join(' ')
-      .replace(/[.,]/g, '');
-    const replyNumbers = (String(finalReply).match(/\d[\d.,]*/g) || [])
-      .map((n) => n.replace(/[.,]/g, ''))
-      .filter((n) => n.length >= 2);
-    const ungrounded = replyNumbers.some((n) => !sourceText.includes(n));
+      .join(' ');
+    const sourceNumbers = new Set(parseNumericClaims(sourceText).map((n) => n.value));
+    const ungrounded = parseNumericClaims(finalReply)
+      .filter((n) => n.hasUnit || n.value >= 1000)
+      .some((n) => !sourceNumbers.has(n.value));
     if (ungrounded) {
       finalReply = language === 'en' ? 'Let me check with the owner first.' : 'aku cek dulu ya ke pemilik';
       forceOwner = true;

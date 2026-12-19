@@ -16,7 +16,15 @@ const SYNONYMS = {
   meatless: ['vegan'],
   vegetarian: ['vegan'],
   price: ['harga'],
+  prices: ['harga'],
   cost: ['harga'],
+  biaya: ['harga'],
+  biayanya: ['harga'],
+  duit: ['harga'],
+  murah: ['harga'],
+  mahal: ['harga'],
+  termahal: ['harga', 'menu'],
+  termurah: ['harga', 'menu'],
   open: ['buka'],
   opens: ['buka'],
   close: ['tutup'],
@@ -26,12 +34,35 @@ const SYNONYMS = {
   parking: ['parkir'],
   address: ['alamat', 'lokasi'],
   location: ['lokasi'],
+  restaurant: ['lokasi', 'tempat'],
+  place: ['lokasi', 'tempat'],
   book: ['reservasi', 'booking'],
   booking: ['reservasi'],
   drink: ['minuman'],
   drinks: ['minuman'],
   food: ['menu', 'makanan'],
+  dish: ['menu', 'makanan'],
+  eat: ['makanan', 'menu'],
+  capacity: ['kapasitas'],
+  seat: ['kapasitas', 'kursi'],
+  seats: ['kapasitas', 'kursi'],
+  private: ['privat'],
+  room: ['ruang'],
+  card: ['kartu'],
+  credit: ['kartu', 'kredit'],
+  debit: ['kartu', 'debit'],
 };
+
+const SUFFIXES = ['nya', 'kah', 'lah', 'pun', 'ku', 'mu'];
+
+function stem(token) {
+  for (const suffix of SUFFIXES) {
+    if (token.length > suffix.length + 3 && token.endsWith(suffix)) {
+      return token.slice(0, -suffix.length);
+    }
+  }
+  return token;
+}
 
 export function tokenize(text) {
   const normalized = String(text || '').replace(
@@ -41,7 +72,7 @@ export function tokenize(text) {
   const base = normalized
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .map((t) => t.trim())
+    .map((t) => stem(t.trim()))
     .filter((t) => t.length >= 3 && !STOPWORDS.has(t));
   const out = new Set(base);
   for (const token of base) {
@@ -74,7 +105,25 @@ export function searchKnowledge(rows = [], query = '', limit = 3) {
   }
 
   scored.sort((a, b) => b.score - a.score || String(a.row.title).localeCompare(String(b.row.title)));
-  return scored.slice(0, Math.max(1, limit)).map((s) => s.row);
+
+  // Buang duplikat konten (produk dan knowledge sering menyimpan fakta yang sama)
+  // dan buang baris yang skornya terlalu jauh di bawah baris teratas.
+  const seen = new Set();
+  const unique = [];
+  for (const item of scored) {
+    const key = `${String(item.row.title || '').toLowerCase()}|${String(item.row.body || '')
+      .toLowerCase()
+      .slice(0, 80)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(item);
+  }
+  const top = unique[0]?.score || 0;
+  const floor = Math.max(1, Math.floor(top * 0.4));
+  return unique
+    .filter((item) => item.score >= floor)
+    .slice(0, Math.max(1, limit))
+    .map((s) => s.row);
 }
 
 /** Blok prompt yang menjadi satu-satunya sumber fakta bisnis. */

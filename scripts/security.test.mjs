@@ -21,6 +21,7 @@ import {
   getDraft,
 } from '../src/db.js';
 import { createServer } from '../src/server.js';
+import { createUser, createSession } from '../src/auth.js';
 import { config } from '../src/config.js';
 
 const dir = path.resolve('data-securitytest');
@@ -381,6 +382,26 @@ try {
     const lanQr = await (await fetch(`http://${lan}:${port}/api/status`)).json();
     check('QR LAN disembunyikan', lanQr.wa.qr === null);
   }
+
+  // 4c. Reverse proxy tidak boleh mematikan dashboard pemilik yang login.
+  const proxied = { 'x-forwarded-for': '203.0.113.9' };
+  const proxiedGuest = await (await fetch(`${base}/api/status`, { headers: proxied })).json();
+  check('QR proxy tanpa sesi disembunyikan', proxiedGuest.wa.qr === null);
+  check('proxy tanpa sesi canWrite=false', proxiedGuest.canWrite === false);
+
+  const owner = createUser(db, {
+    email: 'security-owner@example.test',
+    name: 'Security Owner',
+    password: 'password-uji-123',
+  });
+  const sessionToken = createSession(db, owner.id);
+  const proxiedOwner = await (
+    await fetch(`${base}/api/status`, {
+      headers: { ...proxied, Cookie: `tutur_session=${sessionToken}` },
+    })
+  ).json();
+  check('QR proxy dengan sesi terlihat', proxiedOwner.wa.qr === qrValue);
+  check('proxy dengan sesi canWrite=true', proxiedOwner.canWrite === true);
   qrValue = null;
 
   // 5. Backup lama tidak boleh ke-serve.

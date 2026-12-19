@@ -629,7 +629,7 @@ export function createMessageHandler({ db, wa, bus, allowGlobalAi = false, owner
       const knowledge = searchKnowledge(
         store.listKnowledge(db, { activeOnly: true, ownerId: waOwner() }),
         incomingBody,
-        3,
+        5,
       );
 
       let genCalls = 0;
